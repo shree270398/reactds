@@ -71,7 +71,7 @@ pipeline {
 
         stage('Deploy to Docker Swarm') {
             steps {
-                sshagent(credentials: ['vagrant']) {
+                sshagent(credentials: ['vagrant-ssh']) {
                     sh '''
                     ssh -p 2222 \
                     -o StrictHostKeyChecking=no \
