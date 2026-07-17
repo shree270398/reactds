@@ -4,10 +4,16 @@ pipeline {
 
     environment {
         IMAGE = "shree270398/reactds"
-        TAG = "v1"
+        TAG = "${BUILD_NUMBER}"
     }
 
     stages {
+
+        stage('Clean Workspace') {
+            steps {
+                cleanWs()
+            }
+        }
 
         stage('Checkout') {
             steps {
@@ -17,15 +23,15 @@ pipeline {
         }
 
         stage('Check Node') {
-    steps {
-        sh '''
-        node -v
-        npm -v
-        '''
-    }
-}
+            steps {
+                sh '''
+                node -v
+                npm -v
+                '''
+            }
+        }
 
-        stage('Install') {
+        stage('Install Dependencies') {
             steps {
                 sh 'npm install'
             }
@@ -37,45 +43,52 @@ pipeline {
             }
         }
 
-        stage('Docker Build') {
+        stage('Build Docker Image') {
             steps {
-                sh 'docker build -t $IMAGE:$TAG .'
+                sh '''
+                docker build -t $IMAGE:$TAG .
+                '''
             }
         }
 
-        stage('Docker Push') {
+        stage('Push Docker Image') {
             steps {
                 withCredentials([
                     usernamePassword(
                         credentialsId: 'dockerhub-creds',
-                        usernameVariable: 'USER',
-                        passwordVariable: 'PASS'
+                        usernameVariable: 'DOCKER_USER',
+                        passwordVariable: 'DOCKER_PASS'
                     )
                 ]) {
-
                     sh '''
-                    echo $PASS | docker login \
-                    -u $USER \
-                    --password-stdin
-
+                    echo $DOCKER_PASS | docker login -u $DOCKER_USER --password-stdin
                     docker push $IMAGE:$TAG
+                    docker logout
                     '''
                 }
             }
         }
 
-        stage('Deploy Swarm') {
+        stage('Deploy to Docker Swarm') {
             steps {
                 sshagent(credentials: ['vagrant']) {
                     sh '''
-                    ssh \
-                    -p 2222 \
+                    ssh -p 2222 \
                     -o StrictHostKeyChecking=no \
                     vagrant@127.0.0.1 \
                     "docker service update --image $IMAGE:$TAG react-frontend"
                     '''
                 }
             }
+        }
+    }
+
+    post {
+        success {
+            echo "Pipeline completed successfully."
+        }
+        failure {
+            echo "Pipeline failed."
         }
     }
 }
