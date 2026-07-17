@@ -16,6 +16,15 @@ pipeline {
             }
         }
 
+        stage('Check Node') {
+    steps {
+        sh '''
+        node -v
+        npm -v
+        '''
+    }
+}
+
         stage('Install') {
             steps {
                 sh 'npm install'
